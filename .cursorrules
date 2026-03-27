@@ -1,0 +1,45 @@
+# SEO Content Automation System — Cursor Rules
+
+## Project
+Internal SEO agency tool. Not a SaaS. Internal use by 3-5 team members.
+
+## Stack
+- Frontend: Next.js 16 (App Router), Tailwind CSS, HeroUI (primary), shadcn/ui (fallback only)
+- Backend: Next.js API routes only (no separate Express server)
+- DB: PostgreSQL running locally, Prisma ORM
+- AI: Anthropic API — claude-sonnet-4-6 (content), claude-haiku-4-5-20251001 (QA/social/planning)
+- Auth: Session-based with iron-session, bcrypt for passwords
+- Editor: TipTap (ProseMirror-based rich text editor)
+- Deploy: Local development (flexible for Vercel later)
+
+## DB Tables
+users, clients, client_writers, keywords, content_pieces, content_versions,
+content_calendar, templates, client_templates, form_field_configs, token_usage_logs
+
+## Key Fields on content_pieces
+- type: BLOG | WEBPAGE | LINKEDIN | INSTAGRAM | FACEBOOK | TWITTER | REDDIT | META | EMAIL | PRODUCT
+- blogSubtype: COMPARISON | HOWTO | LISTICLE | CASESTUDY | ULTIMATE_GUIDE | FAQ_POST | ROUNDUP | THOUGHT_LEADERSHIP
+- pageType: HOMEPAGE | SERVICE | LANDING | ABOUT | CONTACT | PRICING
+- pageSections: JSONB array of section keys (null = Claude auto-decides)
+- status: PLANNED | GENERATING | DRAFT | IN_REVIEW | APPROVED | PUBLISHED
+
+## Prompt Architecture
+All prompts assembled by assemblePrompt() in lib/promptAssembler.ts
+4 layers: ROLE + BRAND VOICE (from DB) + SEO BRIEF (from DB) + QUALITY RULES (static)
+Blog structure from getStructureForType() in lib/blogStructure.ts
+Page sections from pageSections JSONB or defaultSections[pageType]
+
+## Generation Flow
+Blogs 2000w+: Step 1 Haiku plan → Step 2 Sonnet write
+All other types: single Sonnet or Haiku call
+After every generation: Haiku QA check → if pass: set in_review, if fail: set draft
+
+## Code Style
+- TypeScript throughout (strict mode)
+- Prisma for all DB queries (no raw SQL)
+- All Claude API calls in /lib/ — not in components or API routes directly
+- API routes in /app/api/
+- Components in /components/
+- Types in /types/
+- Zod for all API input validation
+- HeroUI for all UI components, shadcn/ui only as fallback

@@ -1,0 +1,36 @@
+@import "@heroui/react/styles";
+
+/* Light theme — editorial studio */
+:root {
+  --seo-canvas: #ffffff;
+  --seo-panel: #ffffff;
+  --seo-ink: #1f2937;
+  --seo-mute: #667085;
+  --seo-border: rgba(48, 54, 79, 0.16);
+  --seo-accent: #30364f;
+  --seo-accent-dim: #30364f;
+  --seo-void: #ffffff;
+}
+
+@theme inline {
+  --font-sans: var(--font-source-sans), "Segoe UI", ui-sans-serif, system-ui;
+  --font-display: var(--font-source-serif), Georgia, serif;
+}
+
+body {
+  min-height: 100dvh;
+  color-scheme: light;
+  color: var(--seo-ink);
+  background-color: var(--seo-canvas);
+  font-family: var(--font-sans);
+}
+
+.seo-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Guardrail: avoid ugly divider rules in the editor/content views. */
+.tiptap-editor-wrap hr {
+  display: none;
+}

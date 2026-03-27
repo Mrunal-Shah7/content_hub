@@ -1,0 +1,382 @@
+// SEO Content Platform — full schema (Sprint 1+)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  WRITER
+}
+
+enum ContentType {
+  BLOG
+  WEBPAGE
+  LINKEDIN
+  INSTAGRAM
+  FACEBOOK
+  TWITTER
+  REDDIT
+  META
+  EMAIL
+  PRODUCT
+}
+
+enum BlogSubtype {
+  COMPARISON
+  HOWTO
+  LISTICLE
+  CASESTUDY
+  ULTIMATE_GUIDE
+  FAQ_POST
+  ROUNDUP
+  THOUGHT_LEADERSHIP
+}
+
+enum PageType {
+  HOMEPAGE
+  SERVICE
+  LANDING
+  ABOUT
+  CONTACT
+  PRICING
+}
+
+enum ContentStatus {
+  PLANNED
+  GENERATING
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+}
+
+enum KeywordIntent {
+  INFORMATIONAL
+  COMMERCIAL
+  TRANSACTIONAL
+  NAVIGATIONAL
+}
+
+enum KeywordPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum KeywordStatus {
+  NEW
+  ASSIGNED
+  PUBLISHED
+}
+
+enum Platform {
+  WEBSITE
+  LINKEDIN
+  INSTAGRAM
+  FACEBOOK
+  TWITTER
+  REDDIT
+}
+
+enum MemoryCategory {
+  CLAIMS_AND_STATS
+  CONTENT_PREFERENCES
+  TOPICS_COVERED
+}
+
+enum MemorySource {
+  AGENT_EXTRACTED
+  AGENT_INFERRED
+  MANUAL_ADMIN
+}
+
+enum ChangeRequestStatus {
+  PENDING
+  APPLIED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         Role     @default(WRITER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  clientWriters   ClientWriter[]
+  assignedPieces  ContentPiece[]   @relation("AssignedWriter")
+  tokenUsageLogs  TokenUsageLog[]
+  changeRequests  ChangeRequest[]
+
+  @@map("users")
+}
+
+model Client {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  websiteUrl     String   @map("website_url")
+  competitorUrls String[] @default([]) @map("competitor_urls")
+  industry       String?
+  targetAudience String?  @map("target_audience")
+  brandVoice     Json?    @map("brand_voice")
+  contentRules   String?  @map("content_rules")
+  scrapeUrls     String[] @default([]) @map("scrape_urls")
+  /// Last Anthropic Messages API usage for brand-voice extraction (input includes cache-related tokens when used).
+  brandVoiceInputTokens     Int?      @map("brand_voice_input_tokens")
+  brandVoiceOutputTokens    Int?      @map("brand_voice_output_tokens")
+  brandVoiceExtractionModel String?   @map("brand_voice_extraction_model")
+  brandVoiceExtractedAt     DateTime? @map("brand_voice_extracted_at")
+  gdriveFolderId String?  @map("gdrive_folder_id")
+  businessContext Json?   @map("business_context")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  clientWriters    ClientWriter[]
+  keywords         Keyword[]
+  contentPieces    ContentPiece[]
+  contentCalendar  ContentCalendar[]
+  clientTemplates  ClientTemplate[]
+  formFieldConfigs FormFieldConfig[]
+  tokenUsageLogs   TokenUsageLog[]
+  memories         ClientMemory[]
+
+  @@map("clients")
+}
+
+model ClientWriter {
+  id         String   @id @default(uuid()) @db.Uuid
+  clientId   String   @map("client_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, userId])
+  @@map("client_writers")
+}
+
+model Keyword {
+  id             String          @id @default(uuid()) @db.Uuid
+  clientId       String          @map("client_id") @db.Uuid
+  keyword        String
+  monthlyVolume  Int?            @map("monthly_volume")
+  difficulty     Int?
+  intent         KeywordIntent?
+  cluster        String?
+  priority       KeywordPriority @default(MEDIUM)
+  status         KeywordStatus   @default(NEW)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("keywords")
+}
+
+model ContentPiece {
+  id                 String         @id @default(uuid()) @db.Uuid
+  clientId           String         @map("client_id") @db.Uuid
+  assignedToId       String?        @map("assigned_to") @db.Uuid
+  type               ContentType
+  blogSubtype        BlogSubtype?   @map("blog_subtype")
+  pageType           PageType?      @map("page_type")
+  pageSections       Json?          @map("page_sections")
+  title              String
+  primaryKeyword     String?        @map("primary_keyword")
+  lsiKeywords        String[]       @default([]) @map("lsi_keywords")
+  paaQuestions       String[]       @default([]) @map("paa_questions")
+  hTagOutline        Json?          @map("h_tag_outline")
+  wordCountTarget    Int?           @map("word_count_target")
+  contentJson        Json?          @map("content_json")
+  contentHtml        String?        @map("content_html")
+  metaTitle          String?        @map("meta_title")
+  metaDescription    String?        @map("meta_description")
+  status             ContentStatus  @default(PLANNED)
+  qaPassed           Boolean?       @map("qa_passed")
+  qaNotes            Json?          @map("qa_notes")
+  scheduledDate      DateTime?      @map("scheduled_date")
+  isRefresh          Boolean        @default(false) @map("is_refresh")
+  publishedUrl       String?        @map("published_url")
+  promptUsed         String?        @map("prompt_used")
+  systemPromptUsed   String?        @map("system_prompt_used")
+  modelUsed          String?        @map("model_used")
+  maxTokensSent      Int?           @map("max_tokens_sent")
+  templateId         String?        @map("template_id") @db.Uuid
+  clientTemplateId   String?        @map("client_template_id") @db.Uuid
+  formFieldValues    Json?          @map("form_field_values")
+  gdocUrl            String?        @map("gdoc_url")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  client         Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  assignedTo     User?             @relation("AssignedWriter", fields: [assignedToId], references: [id], onDelete: SetNull)
+  template       Template?         @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  clientTemplate ClientTemplate?   @relation(fields: [clientTemplateId], references: [id], onDelete: SetNull)
+  versions        ContentVersion[]
+  calendar        ContentCalendar[]
+  tokenUsage      TokenUsageLog[]
+  changeRequests  ChangeRequest[]
+  memories        ClientMemory[]
+
+  @@map("content_pieces")
+}
+
+model ContentVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  contentPieceId String  @map("content_piece_id") @db.Uuid
+  versionNumber Int      @map("version_number")
+  contentJson   Json     @map("content_json")
+  contentHtml   String   @map("content_html")
+  promptUsed    String?  @map("prompt_used")
+  editedBy      String?  @map("edited_by")
+  changeNote    String?  @map("change_note")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  contentPiece ContentPiece @relation(fields: [contentPieceId], references: [id], onDelete: Cascade)
+
+  @@unique([contentPieceId, versionNumber])
+  @@map("content_versions")
+}
+
+model ContentCalendar {
+  id             String    @id @default(uuid()) @db.Uuid
+  clientId       String    @map("client_id") @db.Uuid
+  contentPieceId String?   @map("content_piece_id") @db.Uuid
+  plannedDate    DateTime  @map("planned_date")
+  platform       Platform
+  month          String
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contentPiece ContentPiece? @relation(fields: [contentPieceId], references: [id], onDelete: SetNull)
+
+  @@map("content_calendar")
+}
+
+model Template {
+  id                String       @id @default(uuid()) @db.Uuid
+  name              String
+  description       String?
+  contentType       ContentType  @map("content_type")
+  blogSubtype       BlogSubtype? @map("blog_subtype")
+  pageType          PageType?    @map("page_type")
+  systemPrompt      String       @map("system_prompt")
+  userPrompt        String       @map("user_prompt")
+  hTagStructure     Json?        @map("h_tag_structure")
+  pageSections      Json?        @map("page_sections")
+  promptInstructions String?     @map("prompt_instructions")
+  isDefault         Boolean      @default(false) @map("is_default")
+  createdBy         String?      @map("created_by")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  clientTemplates ClientTemplate[]
+  contentPieces   ContentPiece[]
+
+  @@map("templates")
+}
+
+model ClientTemplate {
+  id                 String       @id @default(uuid()) @db.Uuid
+  clientId           String       @map("client_id") @db.Uuid
+  templateId         String       @map("template_id") @db.Uuid
+  name               String
+  systemPrompt       String       @map("system_prompt")
+  userPrompt         String       @map("user_prompt")
+  hTagStructure      Json?        @map("h_tag_structure")
+  pageSections       Json?        @map("page_sections")
+  promptInstructions String?      @map("prompt_instructions")
+  createdBy          String?      @map("created_by")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  client         Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  template       Template        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  contentPieces  ContentPiece[]
+
+  @@map("client_templates")
+}
+
+model FormFieldConfig {
+  id           String       @id @default(uuid()) @db.Uuid
+  clientId     String       @map("client_id") @db.Uuid
+  contentType  ContentType  @map("content_type")
+  blogSubtype  BlogSubtype? @map("blog_subtype")
+  pageType     PageType?    @map("page_type")
+  fields       Json
+  createdBy    String?      @map("created_by")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, contentType, blogSubtype, pageType], name: "form_field_configs_client_type_key")
+  @@map("form_field_configs")
+}
+
+model TokenUsageLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  clientId       String   @map("client_id") @db.Uuid
+  contentPieceId String?  @map("content_piece_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  model          String
+  inputTokens    Int      @map("input_tokens")
+  outputTokens   Int      @map("output_tokens")
+  totalTokens    Int      @map("total_tokens")
+  maxTokensSent  Int      @map("max_tokens_sent")
+  costEstimate   Float?   @map("cost_estimate")
+  purpose        String
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contentPiece ContentPiece? @relation(fields: [contentPieceId], references: [id], onDelete: SetNull)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("token_usage_logs")
+}
+
+model ClientMemory {
+  id             String         @id @default(uuid()) @db.Uuid
+  clientId       String         @map("client_id") @db.Uuid
+  contentPieceId String?        @map("content_piece_id") @db.Uuid
+  category       MemoryCategory
+  content        String
+  source         MemorySource
+  isActive       Boolean        @default(true) @map("is_active")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contentPiece ContentPiece? @relation(fields: [contentPieceId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, category, isActive])
+  @@map("client_memories")
+}
+
+model ChangeRequest {
+  id             String              @id @default(uuid()) @db.Uuid
+  contentPieceId String              @map("content_piece_id") @db.Uuid
+  userId         String              @map("user_id") @db.Uuid
+  request        String
+  sectionEdited  String?             @map("section_edited")
+  status         ChangeRequestStatus @default(PENDING)
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  contentPiece ContentPiece @relation(fields: [contentPieceId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@index([contentPieceId])
+  @@map("change_requests")
+}
